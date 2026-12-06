@@ -1,32 +1,52 @@
+#include <iomanip>
 #include <iostream>
-#include <stdexcept>
 
+#include "AlertEngine.h"
+#include "Benchmark.h"
+#include "ConsumptionAnalyzer.h"
+#include "Evaluation.h"
+#include "HourUtils.h"
 #include "SampleData.h"
 
 int main() {
-    EnergyCampus campus = buildSampleCampus();
+    std::cout << std::fixed << std::setprecision(2);
+    const EnergyCampus campus = buildSampleCampus();
 
-    std::cout << "Edificios: " << campus.buildingCount() << "\n";
-    std::cout << "Lecturas:  " << campus.readingCount() << "\n";
-    std::cout << "Bytes:     " << campus.approxBytes() << "\n";
-    std::cout << "Anomalias inyectadas: " << sampleInjectedAnomalies().size() << "\n";
-
-    // Validaciones (CP-02)
-    std::cout << "hora -1:      " << campus.addReading(1, -1, 5.0) << " (esperado 0)\n";
-    std::cout << "kwh -2:       " << campus.addReading(1, 3, -2.0) << " (esperado 0)\n";
-    std::cout << "edificio 99:  " << campus.addReading(99, 3, 5.0) << " (esperado 0)\n";
-    std::cout << "valido:       " << campus.addReading(5, 10, 7.5) << " (esperado 1)\n";
-    std::cout << "lecturas:     " << campus.readingCount() << " (esperado 144, reemplaza hora 10)\n";
-
-    try {
-        campus.addBuilding("", 10.0);
-    } catch (const std::invalid_argument& e) {
-        std::cout << "nombre vacio: invalid_argument OK\n";
+    std::cout << "--- Resumen ---\n";
+    std::cout << "Total campus: " << ConsumptionAnalyzer::campusTotal(campus) << " kWh\n";
+    for (const BuildingSummary& s : ConsumptionAnalyzer::ranking(campus, 3)) {
+        std::cout << "  " << s.name << ": " << s.totalKwh << " kWh, pico " << s.peakKwh
+                  << " a las " << hourOfDay(s.peakHour) << ":00, nocturno " << s.nightPercent
+                  << " %\n";
     }
-    try {
-        campus.addBuilding("X", 0.0);
-    } catch (const std::invalid_argument& e) {
-        std::cout << "umbral 0:     invalid_argument OK\n";
+
+    std::cout << "--- Alertas ---\n";
+    const AlertEngine engine;
+    const auto alerts = engine.evaluate(campus);
+    for (const Alert& a : alerts) {
+        const std::string& name = campus.findBuilding(a.building)->name();
+        std::cout << "  [" << (a.severity == Severity::Critical ? "Critica" : "Advertencia")
+                  << "] " << name << " - ";
+        if (a.rule == Rule::Night) {
+            std::cout << "Nocturno: " << a.value << " % del consumo (limite " << a.reference
+                      << " %)\n";
+        } else {
+            std::cout << (a.rule == Rule::Limit ? "Limite" : "Pico") << " a las "
+                      << hourOfDay(a.hour) << ":00 (dia " << dayOf(a.hour) << "): " << a.value
+                      << " kWh (referencia " << a.reference << ")\n";
+        }
     }
+
+    std::cout << "--- Evaluacion ---\n";
+    const DetectionMetrics m = Evaluation::evaluateDetection(alerts, sampleInjectedAnomalies());
+    std::cout << "  Inyectadas " << m.injected << ", detectadas " << m.detected << ", tasa "
+              << m.detectionRate << " %\n";
+    std::cout << "  Pares con alerta " << m.alertPairs << ", falsos positivos "
+              << m.falsePositives << " (" << m.falsePositiveRate << " %)\n";
+
+    std::cout << "--- Benchmark 50 x 30 (5 corridas) ---\n";
+    const BenchmarkResult r = Benchmark::runAnalysisBenchmark(50, 30, 5);
+    std::cout << "  Lecturas " << r.readings << ", media " << r.meanMs << " ms, mediana "
+              << r.medianMs << " ms, memoria " << r.bytes << " bytes\n";
     return 0;
 }
