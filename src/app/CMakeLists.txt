@@ -5,6 +5,8 @@ add_library(energia_app_lib STATIC
     MainWindow.cpp
     ParallelStrategy.h
     ParallelStrategy.cpp
+    StrategyBenchmark.h
+    StrategyBenchmark.cpp
 )
 target_include_directories(energia_app_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(energia_app_lib PUBLIC energia_model Qt6::Core Qt6::Widgets Qt6::Concurrent)

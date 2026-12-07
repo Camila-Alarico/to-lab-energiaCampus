@@ -6,6 +6,7 @@
 #include <QStringList>
 
 class AppController;
+class QCheckBox;
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -22,12 +23,14 @@ private slots:
     void showAlerts();
     void showEvaluation();
     void showBenchmark();
+    void showComparison();
     void onRegister();
     void onReset();
     void onImport();
+    void onStrategyToggled(bool checked);
 
 private:
-    enum class View { Buildings, Summary, Alerts, Evaluation, Benchmark };
+    enum class View { Buildings, Summary, Alerts, Evaluation, Benchmark, Comparison };
 
     void showTable(const QString& title, const QStringList& headers,
                    const QList<QStringList>& rows, const QString& footer = QString());
@@ -49,6 +52,8 @@ private:
     QPushButton* alertsButton_ = nullptr;
     QPushButton* evaluateButton_ = nullptr;
     QPushButton* benchmarkButton_ = nullptr;
+    QPushButton* compareButton_ = nullptr;
+    QCheckBox* parallelCheck_ = nullptr;
     QPushButton* registerButton_ = nullptr;
     QPushButton* resetButton_ = nullptr;
     QPushButton* importButton_ = nullptr;

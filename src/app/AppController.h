@@ -2,44 +2,50 @@
 
 #include <QObject>
 #include <QString>
+#include <memory>
 #include <vector>
 
 #include "AlertEngine.h"
+#include "AnalysisResult.h"
 #include "Benchmark.h"
 #include "ConsumptionAnalyzer.h"
 #include "EnergyCampus.h"
 #include "Evaluation.h"
+#include "IAnalysisStrategy.h"
 #include "SampleData.h"
+#include "StrategyBenchmark.h"
 
 struct ActionResult {
     bool ok = false;
     QString message;
 };
-using RegisterResult = ActionResult;  // nombre anterior, se mantiene por compatibilidad
+using RegisterResult = ActionResult;
 
-// Controlador: unico punto de acceso de la vista al modelo.
 class AppController : public QObject {
     Q_OBJECT
 public:
     explicit AppController(QObject* parent = nullptr);
 
     const EnergyCampus& campus() const { return campus_; }
-    std::vector<BuildingSummary> summaries() const;  // ranking completo
+
+    AnalysisResult analyze() const;
+    std::vector<BuildingSummary> summaries() const;
     double campusTotal() const;
     std::vector<Alert> alerts() const;
 
-    // Recibe texto crudo del formulario, lo valida y registra la lectura (RF4).
-    ActionResult registerReading(const QString& building, const QString& hour, const QString& kwh);
+    void setParallel(bool enabled);
+    bool isParallel() const { return parallel_; }
+    QString strategyName() const;
 
-    // Reemplaza el campus por el contenido de un CSV. Si hay error, el campus no cambia.
+    ActionResult registerReading(const QString& building, const QString& hour, const QString& kwh);
     ActionResult importCsv(const QString& filePath);
 
-    // Hay anomalias inyectadas de referencia? (solo con los datos de ejemplo)
     bool hasReference() const { return !injected_.empty(); }
     const QString& sourceLabel() const { return sourceLabel_; }
 
-    DetectionMetrics evaluateDetection() const;  // RF5
+    DetectionMetrics evaluateDetection() const;
     BenchmarkResult runBenchmark(int buildings = 50, int days = 30, int iterations = 5) const;
+    std::vector<StrategyBenchmarkResult> compareStrategies() const;
 
     void resetSample();
 
@@ -50,5 +56,7 @@ private:
     EnergyCampus campus_;
     AlertEngine engine_;
     std::vector<InjectedAnomaly> injected_;
+    std::unique_ptr<IAnalysisStrategy> strategy_;
     QString sourceLabel_ = QStringLiteral("datos simulados");
+    bool parallel_ = false;
 };

@@ -1,5 +1,8 @@
 #include "MainWindow.h"
 
+#include <QApplication>
+#include <QCheckBox>
+#include <QFileDialog>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -10,7 +13,7 @@
 #include <QTableWidget>
 #include <QVBoxLayout>
 #include <QWidget>
-#include <QFileDialog>
+#include <exception>
 
 #include "AppController.h"
 #include "HourUtils.h"
@@ -51,7 +54,7 @@ QString verdict(bool ok) {
 
 MainWindow::MainWindow(AppController* controller, QWidget* parent)
     : QMainWindow(parent), controller_(controller) {
-        setWindowTitle("EnergiaCampus - Monitoreo de consumo y alertas");
+    setWindowTitle("EnergiaCampus - Monitoreo de consumo y alertas");
 
     auto* central = new QWidget(this);
     auto* root = new QHBoxLayout(central);
@@ -71,8 +74,12 @@ MainWindow::MainWindow(AppController* controller, QWidget* parent)
     addButton(alertsButton_, "alertsButton", "Ver alertas");
     addButton(evaluateButton_, "evaluateButton", "Evaluar deteccion de anomalias");
     addButton(benchmarkButton_, "benchmarkButton", "Medir rendimiento (50 x 30)");
+    addButton(compareButton_, "compareButton", "Comparar secuencial vs paralelo");
+    parallelCheck_ = new QCheckBox("Usar analisis paralelo (QtConcurrent)", queries);
+    parallelCheck_->setObjectName("parallelCheck");
+    queriesLayout->addWidget(parallelCheck_);
     left->addWidget(queries);
-    
+
     auto* dataGroup = new QGroupBox("Datos", central);
     auto* dataLayout = new QVBoxLayout(dataGroup);
     importButton_ = new QPushButton("Importar CSV...", dataGroup);
@@ -145,6 +152,8 @@ MainWindow::MainWindow(AppController* controller, QWidget* parent)
     connect(alertsButton_, &QPushButton::clicked, this, &MainWindow::showAlerts);
     connect(evaluateButton_, &QPushButton::clicked, this, &MainWindow::showEvaluation);
     connect(benchmarkButton_, &QPushButton::clicked, this, &MainWindow::showBenchmark);
+    connect(compareButton_, &QPushButton::clicked, this, &MainWindow::showComparison);
+    connect(parallelCheck_, &QCheckBox::toggled, this, &MainWindow::onStrategyToggled);
     connect(registerButton_, &QPushButton::clicked, this, &MainWindow::onRegister);
     connect(kwhEdit_, &QLineEdit::returnPressed, this, &MainWindow::onRegister);
     connect(resetButton_, &QPushButton::clicked, this, &MainWindow::onReset);
@@ -198,6 +207,7 @@ void MainWindow::refresh() {
         showEvaluation();
         break;
     case View::Benchmark:
+    case View::Comparison:
         break;  // no se vuelve a ejecutar solo
     }
 }
@@ -212,25 +222,27 @@ void MainWindow::showBuildings() {
                      num(b.hourlyLimitKwh()), QString::number(b.readingCount())});
     }
     showTable("Edificios del campus", {"Id", "Nombre", "Umbral horario (kWh)", "Lecturas"}, rows,
-            QString("%1 edificios, %2 lecturas (%3).")
-                .arg(campus.buildingCount())
-                .arg(campus.readingCount())
-                .arg(controller_->sourceLabel()));
+              QString("%1 edificios, %2 lecturas (%3).")
+                  .arg(campus.buildingCount())
+                  .arg(campus.readingCount())
+                  .arg(controller_->sourceLabel()));
 }
 
 void MainWindow::showSummary() {
     current_ = View::Summary;
+    const AnalysisResult analysis = controller_->analyze();
 
     QList<QStringList> rows;
     int position = 1;
-    for (const BuildingSummary& s : controller_->summaries()) {
+    for (const BuildingSummary& s : analysis.summaries) {
         const QString peakAt = (s.peakHour < 0) ? QStringLiteral("-") : hourText(s.peakHour);
         rows.append({QString::number(position++), QString::fromStdString(s.name),
                      num(s.totalKwh), num(s.peakKwh), peakAt, withUnit(s.nightPercent, "%")});
     }
     showTable("Resumen de consumo (de mayor a menor)",
               {"#", "Edificio", "Total (kWh)", "Pico (kWh)", "Hora del pico", "Nocturno"}, rows,
-              QString("Total del campus: %1 kWh").arg(num(controller_->campusTotal())));
+              QString("Total del campus: %1 kWh | Estrategia: %2")
+                  .arg(num(analysis.campusTotalKwh), controller_->strategyName()));
 }
 
 void MainWindow::showAlerts() {
@@ -301,6 +313,38 @@ void MainWindow::showBenchmark() {
                   .arg(verdict(r.medianMs < 100.0), verdict(megabytes < 1.0)));
 }
 
+void MainWindow::showComparison() {
+    current_ = View::Comparison;
+
+    QList<QStringList> rows;
+    bool allEquivalent = true;
+
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    try {
+        for (const StrategyBenchmarkResult& r : controller_->compareStrategies()) {
+            allEquivalent = allEquivalent && r.equivalent;
+            rows.append({QString("%1 x %2").arg(r.buildings).arg(r.days),
+                         QString::number(r.readings), num(r.sequentialMs), num(r.parallelMs),
+                         QString("%1x").arg(num(r.speedup)), QString::number(r.threads),
+                         r.equivalent ? QStringLiteral("si") : QStringLiteral("NO")});
+        }
+    } catch (const std::exception& e) {
+        QApplication::restoreOverrideCursor();
+        showBanner(QString("No se pudo ejecutar la comparacion: %1").arg(QString::fromUtf8(e.what())),
+                   true);
+        return;
+    }
+    QApplication::restoreOverrideCursor();
+
+    showTable("Secuencial vs paralelo (Qt Concurrent)",
+              {"Edificios x dias", "Lecturas", "Secuencial (ms)", "Paralelo (ms)", "Speedup",
+               "Hilos", "Resultados identicos"},
+              rows,
+              QString("Mediana de 5 corridas por estrategia, con 1 calentamiento. "
+                      "Speedup = secuencial / paralelo. Resultados identicos: %1.")
+                  .arg(allEquivalent ? QStringLiteral("si") : QStringLiteral("NO")));
+}
+
 void MainWindow::onRegister() {
     const RegisterResult result = controller_->registerReading(
         buildingEdit_->text(), hourEdit_->text(), kwhEdit_->text());
@@ -329,4 +373,10 @@ void MainWindow::onImport() {
     if (result.ok) {
         showBuildings();
     }
+}
+
+void MainWindow::onStrategyToggled(bool checked) {
+    controller_->setParallel(checked);
+    showBanner(QString("Estrategia de analisis: %1.").arg(controller_->strategyName()), false);
+    refresh();
 }
