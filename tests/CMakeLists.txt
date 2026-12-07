@@ -14,3 +14,7 @@ add_test(NAME test_result COMMAND test_result)
 add_executable(test_lab11_model test_lab11_model.cpp)
 target_link_libraries(test_lab11_model PRIVATE energia_model Qt6::Test)
 add_test(NAME test_lab11_model COMMAND test_lab11_model)
+
+add_executable(test_lab11_app test_lab11_app.cpp)
+target_link_libraries(test_lab11_app PRIVATE energia_app_lib Qt6::Test)
+add_test(NAME test_lab11_app COMMAND test_lab11_app)

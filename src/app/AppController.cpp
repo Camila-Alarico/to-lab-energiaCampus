@@ -5,20 +5,42 @@
 #include <utility>
 
 #include "CsvCampusAdapter.h"
+#include "ParallelStrategy.h"
+#include "SequentialStrategy.h"
 
 AppController::AppController(QObject* parent)
-    : QObject(parent), campus_(buildSampleCampus()), injected_(sampleInjectedAnomalies()) {}
+    : QObject(parent),
+      campus_(buildSampleCampus()),
+      injected_(sampleInjectedAnomalies()),
+      strategy_(std::make_unique<SequentialStrategy>()) {}
+
+AnalysisResult AppController::analyze() const {
+    return strategy_->analyze(campus_, engine_);
+}
 
 std::vector<BuildingSummary> AppController::summaries() const {
-    return ConsumptionAnalyzer::ranking(campus_, campus_.buildingCount());
+    return analyze().summaries;
 }
 
 double AppController::campusTotal() const {
-    return ConsumptionAnalyzer::campusTotal(campus_);
+    return analyze().campusTotalKwh;
 }
 
 std::vector<Alert> AppController::alerts() const {
-    return engine_.evaluate(campus_);
+    return analyze().alerts;
+}
+
+void AppController::setParallel(bool enabled) {
+    parallel_ = enabled;
+    if (enabled) {
+        strategy_ = std::make_unique<ParallelStrategy>();
+    } else {
+        strategy_ = std::make_unique<SequentialStrategy>();
+    }
+}
+
+QString AppController::strategyName() const {
+    return QString::fromStdString(strategy_->name());
 }
 
 ActionResult AppController::registerReading(const QString& building, const QString& hour,
@@ -56,7 +78,7 @@ ActionResult AppController::importCsv(const QString& filePath) {
     }
 
     campus_ = std::move(loaded.value());
-    injected_.clear();  // datos importados: no hay anomalias de referencia
+    injected_.clear();
     sourceLabel_ = QString("CSV: %1").arg(QFileInfo(filePath).fileName());
     emit campusChanged();
     return {true, QString("CSV importado: %1 edificios, %2 lecturas.")
@@ -65,11 +87,20 @@ ActionResult AppController::importCsv(const QString& filePath) {
 }
 
 DetectionMetrics AppController::evaluateDetection() const {
-    return Evaluation::evaluateDetection(engine_.evaluate(campus_), injected_);
+    return Evaluation::evaluateDetection(analyze().alerts, injected_);
 }
 
 BenchmarkResult AppController::runBenchmark(int buildings, int days, int iterations) const {
     return Benchmark::runAnalysisBenchmark(buildings, days, iterations);
+}
+
+std::vector<StrategyBenchmarkResult> AppController::compareStrategies() const {
+    const std::pair<int, int> scenarios[] = {{50, 30}, {200, 90}, {500, 365}};
+    std::vector<StrategyBenchmarkResult> results;
+    for (const auto& [buildings, days] : scenarios) {
+        results.push_back(StrategyBenchmark::run(buildings, days, 5));
+    }
+    return results;
 }
 
 void AppController::resetSample() {
