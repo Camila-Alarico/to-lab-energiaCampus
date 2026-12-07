@@ -15,6 +15,8 @@
 #include "SampleData.h"
 #include "StrategyBenchmark.h"
 
+class CampusSourceCreator;
+
 struct ActionResult {
     bool ok = false;
     QString message;
@@ -53,6 +55,9 @@ signals:
     void campusChanged();
 
 private:
+    ActionResult applySource(const CampusSourceCreator& creator, const QString& label,
+                             std::vector<InjectedAnomaly> reference, const QString& okPrefix);
+
     EnergyCampus campus_;
     AlertEngine engine_;
     std::vector<InjectedAnomaly> injected_;

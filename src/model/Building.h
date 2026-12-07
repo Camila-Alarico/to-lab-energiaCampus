@@ -8,7 +8,6 @@
 
 class Building {
 public:
-    // Lanza std::invalid_argument si el nombre esta vacio o el umbral es <= 0.
     Building(int id, std::string name, double hourlyLimitKwh);
 
     int id() const { return id_; }
@@ -17,9 +16,14 @@ public:
     const std::vector<Reading>& readings() const { return readings_; }
     std::size_t readingCount() const { return readings_.size(); }
 
-    // Devuelve false si hour < 0 o kwh < 0 (o no es un numero finito).
-    // Si la hora ya existe, reemplaza el valor. Mantiene el orden por hora.
+    // Ordena por hora. Si la hora ya existe, reemplaza el consumo.
+    // Devuelve false si hour < 0 o kwh < 0 (o no finito).
     bool addReading(int hour, double kwh);
+
+    // Reserva memoria para 'count' lecturas (evita el crecimiento por duplicacion del vector).
+    void reserveReadings(std::size_t count) { readings_.reserve(count); }
+
+    double totalKwh() const;
 
 private:
     int id_;
