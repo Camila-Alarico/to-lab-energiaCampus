@@ -1,0 +1,8 @@
+add_executable(test_model test_model.cpp)
+target_link_libraries(test_model PRIVATE energia_model Qt6::Test)
+add_test(NAME test_model COMMAND test_model)
+
+add_executable(test_ui test_ui.cpp)
+target_link_libraries(test_ui PRIVATE energia_app_lib Qt6::Test Qt6::Widgets)
+add_test(NAME test_ui COMMAND test_ui)
+set_tests_properties(test_ui PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
