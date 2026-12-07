@@ -1,40 +1,45 @@
 #include "AlertEngine.h"
 
 #include <algorithm>
+#include <stdexcept>
+#include <utility>
 
+#include "AlertRules.h"
 #include "ConsumptionAnalyzer.h"
 
-std::vector<Alert> AlertEngine::evaluate(const EnergyCampus& campus) const {
-    std::vector<Alert> alerts;
+AlertEngine::AlertEngine() {
+    rules_.push_back(std::make_unique<LimitRule>());
+    rules_.push_back(std::make_unique<NightRule>());
+    rules_.push_back(std::make_unique<SpikeRule>());
+}
 
-    for (const Building& b : campus.buildings()) {
-        if (b.readings().empty()) {
-            continue;
-        }
-        const BuildingSummary s = ConsumptionAnalyzer::summarize(b);
-        const double limit = b.hourlyLimitKwh();
-
-        for (const Reading& r : b.readings()) {
-            // Regla de limite horario
-            if (r.kwh > limit) {
-                const Severity sev =
-                    (r.kwh > limit * kCriticalFactor) ? Severity::Critical : Severity::Warning;
-                alerts.push_back({b.id(), r.hour, Rule::Limit, sev, r.kwh, limit});
-            }
-            // Regla de pico aislado
-            if (r.kwh > s.averageKwh * kSpikeFactor) {
-                alerts.push_back(
-                    {b.id(), r.hour, Rule::Spike, Severity::Warning, r.kwh, s.averageKwh});
-            }
-        }
-
-        // Regla de consumo nocturno
-        if (s.totalKwh > 0.0 && s.nightPercent > kNightPercentLimit) {
-            alerts.push_back({b.id(), -1, Rule::Night, Severity::Warning, s.nightPercent,
-                              kNightPercentLimit});
-        }
+AlertEngine::AlertEngine(std::vector<std::unique_ptr<IAlertRule>> rules)
+    : rules_(std::move(rules)) {
+    const bool hasNull =
+        std::any_of(rules_.begin(), rules_.end(), [](const auto& r) { return r == nullptr; });
+    if (hasNull) {
+        throw std::invalid_argument("Las reglas no pueden ser nulas");
     }
+}
 
+void AlertEngine::addRule(std::unique_ptr<IAlertRule> rule) {
+    if (!rule) {
+        throw std::invalid_argument("La regla no puede ser nula");
+    }
+    rules_.push_back(std::move(rule));
+}
+
+void AlertEngine::appendAlerts(const Building& building, std::vector<Alert>& out) const {
+    if (building.readings().empty()) {
+        return;
+    }
+    const BuildingSummary summary = ConsumptionAnalyzer::summarize(building);
+    for (const auto& rule : rules_) {
+        rule->evaluate(building, summary, out);
+    }
+}
+
+void AlertEngine::sortAlerts(std::vector<Alert>& alerts) {
     std::sort(alerts.begin(), alerts.end(), [](const Alert& a, const Alert& b) {
         if (a.severity != b.severity) {
             return a.severity > b.severity;  // criticas primero
@@ -47,5 +52,13 @@ std::vector<Alert> AlertEngine::evaluate(const EnergyCampus& campus) const {
         }
         return a.rule < b.rule;
     });
+}
+
+std::vector<Alert> AlertEngine::evaluate(const EnergyCampus& campus) const {
+    std::vector<Alert> alerts;
+    for (const Building& b : campus.buildings()) {
+        appendAlerts(b, alerts);
+    }
+    sortAlerts(alerts);
     return alerts;
 }
