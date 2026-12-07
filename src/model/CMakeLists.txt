@@ -17,6 +17,11 @@ add_library(energia_model STATIC
     Benchmark.cpp
     SampleData.h
     SampleData.cpp
+    HourUtils.h
+    Result.h
+    IAlertRule.h
+    AlertRules.h
+    AlertRules.cpp
 )
 target_include_directories(energia_model PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_features(energia_model PUBLIC cxx_std_20)

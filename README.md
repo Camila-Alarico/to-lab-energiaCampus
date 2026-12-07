@@ -57,10 +57,12 @@ cmake -B build -DCMAKE_PREFIX_PATH=/ruta/a/Qt/6.x.x/gcc_64
 ## Estructura
 
 ```
-src/model/   Dominio (Reading, Building, EnergyCampus, ...)
+
+src/model/   Dominio (Reading, Building, EnergyCampus, AlertEngine, ...)
 src/app/     MainWindow, AppController, main.cpp
-tests/       test_model.cpp, test_ui.cpp
-docs/        Documentación del laboratorio
+tests/       test_model.cpp, test_ui.cpp (Qt Test + CTest)
+docs/        Documentacion y trazabilidad de pruebas
+
 ```
 
 ## Flujo de ramas
