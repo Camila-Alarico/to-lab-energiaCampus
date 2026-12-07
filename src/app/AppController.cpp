@@ -4,7 +4,7 @@
 #include <filesystem>
 #include <utility>
 
-#include "CsvCampusAdapter.h"
+#include "CampusSourceCreator.h"
 #include "ParallelStrategy.h"
 #include "SequentialStrategy.h"
 
@@ -70,20 +70,28 @@ ActionResult AppController::registerReading(const QString& building, const QStri
                       .arg(h)};
 }
 
-ActionResult AppController::importCsv(const QString& filePath) {
-    const CsvCampusAdapter adapter{std::filesystem::path(filePath.toStdWString())};
-    Result<EnergyCampus> loaded = adapter.load();
+ActionResult AppController::applySource(const CampusSourceCreator& creator, const QString& label,
+                                        std::vector<InjectedAnomaly> reference,
+                                        const QString& okPrefix) {
+    Result<EnergyCampus> loaded = creator.loadCampus();
     if (!loaded.ok()) {
         return {false, QString("No se pudo importar: %1").arg(QString::fromStdString(loaded.error()))};
     }
 
     campus_ = std::move(loaded.value());
-    injected_.clear();
-    sourceLabel_ = QString("CSV: %1").arg(QFileInfo(filePath).fileName());
+    injected_ = std::move(reference);
+    sourceLabel_ = label;
     emit campusChanged();
-    return {true, QString("CSV importado: %1 edificios, %2 lecturas.")
+    return {true, QString("%1: %2 edificios, %3 lecturas.")
+                      .arg(okPrefix)
                       .arg(campus_.buildingCount())
                       .arg(campus_.readingCount())};
+}
+
+ActionResult AppController::importCsv(const QString& filePath) {
+    const CsvSourceCreator creator{std::filesystem::path(filePath.toStdWString())};
+    return applySource(creator, QString("CSV: %1").arg(QFileInfo(filePath).fileName()), {},
+                       "CSV importado");
 }
 
 DetectionMetrics AppController::evaluateDetection() const {
@@ -104,8 +112,7 @@ std::vector<StrategyBenchmarkResult> AppController::compareStrategies() const {
 }
 
 void AppController::resetSample() {
-    campus_ = buildSampleCampus();
-    injected_ = sampleInjectedAnomalies();
-    sourceLabel_ = QStringLiteral("datos simulados");
-    emit campusChanged();
+    const SampleSourceCreator creator;
+    applySource(creator, QStringLiteral("datos simulados"), sampleInjectedAnomalies(),
+                "Datos de ejemplo");
 }
