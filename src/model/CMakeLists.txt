@@ -22,6 +22,9 @@ add_library(energia_model STATIC
     IAlertRule.h
     AlertRules.h
     AlertRules.cpp
+    ICampusSource.h
+    CsvCampusAdapter.h
+    CsvCampusAdapter.cpp
 )
 target_include_directories(energia_model PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_features(energia_model PUBLIC cxx_std_20)
