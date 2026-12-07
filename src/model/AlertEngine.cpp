@@ -33,7 +33,14 @@ void AlertEngine::appendAlerts(const Building& building, std::vector<Alert>& out
     if (building.readings().empty()) {
         return;
     }
-    const BuildingSummary summary = ConsumptionAnalyzer::summarize(building);
+    appendAlerts(building, ConsumptionAnalyzer::summarize(building), out);
+}
+
+void AlertEngine::appendAlerts(const Building& building, const BuildingSummary& summary,
+                               std::vector<Alert>& out) const {
+    if (building.readings().empty()) {
+        return;
+    }
     for (const auto& rule : rules_) {
         rule->evaluate(building, summary, out);
     }
@@ -61,4 +68,4 @@ std::vector<Alert> AlertEngine::evaluate(const EnergyCampus& campus) const {
     }
     sortAlerts(alerts);
     return alerts;
-}
+}   

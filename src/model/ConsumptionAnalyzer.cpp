@@ -39,13 +39,7 @@ double ConsumptionAnalyzer::campusTotal(const EnergyCampus& campus) {
     return total;
 }
 
-std::vector<BuildingSummary> ConsumptionAnalyzer::ranking(const EnergyCampus& campus,
-                                                          std::size_t n) {
-    std::vector<BuildingSummary> list;
-    list.reserve(campus.buildingCount());
-    for (const Building& b : campus.buildings()) {
-        list.push_back(summarize(b));
-    }
+void ConsumptionAnalyzer::sortByTotal(std::vector<BuildingSummary>& list) {
     std::sort(list.begin(), list.end(),
               [](const BuildingSummary& a, const BuildingSummary& b) {
                   if (a.totalKwh != b.totalKwh) {
@@ -53,6 +47,16 @@ std::vector<BuildingSummary> ConsumptionAnalyzer::ranking(const EnergyCampus& ca
                   }
                   return a.buildingId < b.buildingId;
               });
+}
+
+std::vector<BuildingSummary> ConsumptionAnalyzer::ranking(const EnergyCampus& campus,
+                                                          std::size_t n) {
+    std::vector<BuildingSummary> list;
+    list.reserve(campus.buildingCount());
+    for (const Building& b : campus.buildings()) {
+        list.push_back(summarize(b));
+    }
+    sortByTotal(list);
     if (list.size() > n) {
         list.erase(list.begin() + static_cast<std::ptrdiff_t>(n), list.end());
     }

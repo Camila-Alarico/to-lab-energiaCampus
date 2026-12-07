@@ -23,7 +23,7 @@ else()
 endif()
 
 # --- Qt 6 -------------------------------------------------------------------
-find_package(Qt6 REQUIRED COMPONENTS Widgets Test)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Test Concurrent)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
