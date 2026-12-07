@@ -10,6 +10,7 @@
 #include <QTableWidget>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <QFileDialog>
 
 #include "AppController.h"
 #include "HourUtils.h"
@@ -50,7 +51,7 @@ QString verdict(bool ok) {
 
 MainWindow::MainWindow(AppController* controller, QWidget* parent)
     : QMainWindow(parent), controller_(controller) {
-    setWindowTitle("EnergiaCampus - Monitoreo de consumo y alertas (datos simulados)");
+        setWindowTitle("EnergiaCampus - Monitoreo de consumo y alertas");
 
     auto* central = new QWidget(this);
     auto* root = new QHBoxLayout(central);
@@ -71,6 +72,13 @@ MainWindow::MainWindow(AppController* controller, QWidget* parent)
     addButton(evaluateButton_, "evaluateButton", "Evaluar deteccion de anomalias");
     addButton(benchmarkButton_, "benchmarkButton", "Medir rendimiento (50 x 30)");
     left->addWidget(queries);
+    
+    auto* dataGroup = new QGroupBox("Datos", central);
+    auto* dataLayout = new QVBoxLayout(dataGroup);
+    importButton_ = new QPushButton("Importar CSV...", dataGroup);
+    importButton_->setObjectName("importButton");
+    dataLayout->addWidget(importButton_);
+    left->addWidget(dataGroup);
 
     auto* form = new QGroupBox("Registrar lectura", central);
     auto* formLayout = new QFormLayout(form);
@@ -140,7 +148,7 @@ MainWindow::MainWindow(AppController* controller, QWidget* parent)
     connect(registerButton_, &QPushButton::clicked, this, &MainWindow::onRegister);
     connect(kwhEdit_, &QLineEdit::returnPressed, this, &MainWindow::onRegister);
     connect(resetButton_, &QPushButton::clicked, this, &MainWindow::onReset);
-
+    connect(importButton_, &QPushButton::clicked, this, &MainWindow::onImport);
     showBuildings();
 }
 
@@ -204,9 +212,10 @@ void MainWindow::showBuildings() {
                      num(b.hourlyLimitKwh()), QString::number(b.readingCount())});
     }
     showTable("Edificios del campus", {"Id", "Nombre", "Umbral horario (kWh)", "Lecturas"}, rows,
-              QString("%1 edificios, %2 lecturas (datos simulados).")
-                  .arg(campus.buildingCount())
-                  .arg(campus.readingCount()));
+            QString("%1 edificios, %2 lecturas (%3).")
+                .arg(campus.buildingCount())
+                .arg(campus.readingCount())
+                .arg(controller_->sourceLabel()));
 }
 
 void MainWindow::showSummary() {
@@ -251,6 +260,13 @@ void MainWindow::showAlerts() {
 
 void MainWindow::showEvaluation() {
     current_ = View::Evaluation;
+    if (!controller_->hasReference()) {
+        QList<QStringList> noRef;
+        noRef.append({"Alertas generadas", QString::number(controller_->alerts().size()), "-"});
+        showTable("Evaluacion de la deteccion de anomalias", {"Indicador", "Valor", "Meta"}, noRef,
+                  "Los datos importados no tienen anomalias de referencia: no se calculan I1 ni I2.");
+        return;
+    }
     const DetectionMetrics m = controller_->evaluateDetection();
 
     QList<QStringList> rows;
@@ -299,4 +315,18 @@ void MainWindow::onReset() {
     controller_->resetSample();
     showBanner("Datos de ejemplo restaurados.", false);
     refresh();
+}
+
+void MainWindow::onImport() {
+    const QString path = QFileDialog::getOpenFileName(
+        this, "Importar campus desde CSV", QString(),
+        "Archivos CSV (*.csv);;Todos los archivos (*)");
+    if (path.isEmpty()) {
+        return;  // el usuario cancelo
+    }
+    const ActionResult result = controller_->importCsv(path);
+    showBanner(result.message, !result.ok);
+    if (result.ok) {
+        showBuildings();
+    }
 }

@@ -1,0 +1,17 @@
+edificio,umbral_kwh,hora,kwh
+# Campus importado de ejemplo (datos sinteticos)
+Biblioteca,40,8,30
+Biblioteca,40,9,34
+Biblioteca,40,10,36
+Biblioteca,40,11,46
+Biblioteca,40,12,32
+Laboratorio,35,8,14
+Laboratorio,35,9,15
+Laboratorio,35,10,14
+Laboratorio,35,11,16
+Laboratorio,35,12,15
+Auditorio,70,8,4
+Auditorio,70,9,5
+Auditorio,70,10,60
+Auditorio,70,11,5
+Auditorio,70,12,4

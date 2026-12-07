@@ -24,6 +24,7 @@ private slots:
     void showBenchmark();
     void onRegister();
     void onReset();
+    void onImport();
 
 private:
     enum class View { Buildings, Summary, Alerts, Evaluation, Benchmark };
@@ -50,4 +51,5 @@ private:
     QPushButton* benchmarkButton_ = nullptr;
     QPushButton* registerButton_ = nullptr;
     QPushButton* resetButton_ = nullptr;
+    QPushButton* importButton_ = nullptr;
 };
