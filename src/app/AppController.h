@@ -11,10 +11,11 @@
 #include "Evaluation.h"
 #include "SampleData.h"
 
-struct RegisterResult {
+struct ActionResult {
     bool ok = false;
     QString message;
 };
+using RegisterResult = ActionResult;  // nombre anterior, se mantiene por compatibilidad
 
 // Controlador: unico punto de acceso de la vista al modelo.
 class AppController : public QObject {
@@ -28,8 +29,14 @@ public:
     std::vector<Alert> alerts() const;
 
     // Recibe texto crudo del formulario, lo valida y registra la lectura (RF4).
-    RegisterResult registerReading(const QString& building, const QString& hour,
-                                   const QString& kwh);
+    ActionResult registerReading(const QString& building, const QString& hour, const QString& kwh);
+
+    // Reemplaza el campus por el contenido de un CSV. Si hay error, el campus no cambia.
+    ActionResult importCsv(const QString& filePath);
+
+    // Hay anomalias inyectadas de referencia? (solo con los datos de ejemplo)
+    bool hasReference() const { return !injected_.empty(); }
+    const QString& sourceLabel() const { return sourceLabel_; }
 
     DetectionMetrics evaluateDetection() const;  // RF5
     BenchmarkResult runBenchmark(int buildings = 50, int days = 30, int iterations = 5) const;
@@ -43,4 +50,5 @@ private:
     EnergyCampus campus_;
     AlertEngine engine_;
     std::vector<InjectedAnomaly> injected_;
+    QString sourceLabel_ = QStringLiteral("datos simulados");
 };
