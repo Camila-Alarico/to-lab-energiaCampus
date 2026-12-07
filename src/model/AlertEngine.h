@@ -29,6 +29,10 @@ public:
     // Alertas de un solo edificio, sin ordenar (la usaran las estrategias de analisis).
     void appendAlerts(const Building& building, std::vector<Alert>& out) const;
 
+        // Igual que la anterior, reutilizando un resumen ya calculado (evita recalcularlo).
+    void appendAlerts(const Building& building, const BuildingSummary& summary,
+                      std::vector<Alert>& out) const;
+                      
     // Orden canonico de las alertas.
     static void sortAlerts(std::vector<Alert>& alerts);
 

@@ -11,4 +11,6 @@ struct Alert {
     Severity severity = Severity::Warning;
     double value = 0.0;      // kWh (limite y pico) o % nocturno
     double reference = 0.0;  // umbral, promedio o limite porcentual
+        // La igualdad tiene significado natural: permite comprobar que dos estrategias dan lo mismo.
+    bool operator==(const Alert&) const = default;
 };
